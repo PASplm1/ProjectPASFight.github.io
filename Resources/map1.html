@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta name="pascraft-resource" content="map" data-v="1" data-rev="3">
+<meta name="pascraft-resource" content="map" data-v="1" data-rev="7">
 <script>
 /*@@PART city@@*/
 /* город */
@@ -36,11 +36,19 @@ box(mx-7,11,pz,14,1,6,6);box(mx-7,0,pz,14,1,6,4);for(const a of[-7,6])box(mx+a,1
 box(mx-1,10,pz+2,2,1,2,15);lamp(mx,9.5,pz+3,5,1.9,[1,.84,.6],[mx-1,10,pz+2],1)}
 /* 3 высотки у спавна + 7 домов; улицы по x=0 и z=0 */
 [[-64,-72,40,32,4,1],[-20,-76,40,32,5,2],[28,-72,40,32,4,14],[-130,-70,40,30,3,12,1],[92,-72,40,32,2,1,1],[-134,40,40,32,2,2,1],[-64,42,44,32,3,3],[26,40,40,32,2,14,1],[90,42,40,32,3,1],[154,-70,40,30,2,8,1],[212,-76,40,32,15,2],[-230,40,40,32,10,1]].forEach(a=>building(...a));
+/* высотки: 25, 30 и 38 этажей */
+function tower(x,z,fl,col){const w=36,d=32,sz=z<0?z+1:z+d-6;
+for(let f=0;f<fl;f++){const y=f*12;box(x,y,z,w,1,d,f?9:3);if(f)box(x+6,y,sz,12,1,5,0);
+for(let j=1;j<12;j++){const c=i=>i%9==0||i==w-1?col:j>2&&j<10?5:j==11?12:col;for(let i=0;i<w;i++){set(x+i,y+j,z,c(i));set(x+i,y+j,z+d-1,c(i))}for(let i=1;i<d-1;i++){set(x,y+j,z+i,c(i));set(x+w-1,y+j,z+i,c(i))}}
+if(f<fl-1)for(let i=0;i<12;i++)box(x+6+i,y+Math.max(1,i),sz,1,i?2:1,5,7);if(f%10==9)box(x-1,y+11,z-1,w+2,2,d+2,12),box(x,y+11,z,w,2,d,col),box(x+1,y+11,z+1,w-2,2,d-2,0)}
+const t=fl*12;box(x,t,z,w,1,d,3);for(const e of[z,z+d-1])box(x,t+1,e,w,4,1,col);for(const e of[x,x+w-1])box(e,t+1,z,1,4,d,col);box(x+11,t+1,z+10,14,9,12,12);box(x+17,t+10,z+15,1,26,1,6);
+box(x+15,1,z<0?z+d-1:z,6,10,1,0);door(x+15,1,z<0?z+d-.5:z+.5,0);box(x+12,11,z<0?z+d:z-5,12,1,5,6)}
+[[-150,186,9,2],[-60,-232,11,14],[40,186,14,12],[120,-232,9,1],[-160,-232,14,2],[130,186,11,14]].forEach(a=>tower(...a));
 /* машины, бетонные блоки, фонари */
 for(let i=1;i<15;i++)P[32+i]=P[i];
 /* мелкие воксели 5 см (V/5) */
-const VS=V/5,mvC=new Map,mvD=new Set,mvP=[null],mvK=new Map,mvN=new Map,mvJ=[],N26=[];for(let a=-1;a<2;a++)for(let b=1;b>-2;b--)for(let c=-1;c<2;c++)if(a||b||c)N26.push([a,b,c]);N26.sort((a,b)=>b[1]-a[1]);
-const mvM=[new T.MeshPhongMaterial({vertexColors:true,shininess:70,specular:0x777777,combine:T.MultiplyOperation,reflectivity:.55}),new T.MeshPhongMaterial({vertexColors:true,shininess:150,specular:0xbbccdd,transparent:true,opacity:.55,depthWrite:false,combine:T.MultiplyOperation,reflectivity:.6}),new T.MeshBasicMaterial({vertexColors:true}),lv];
+let mvC=new Map;const VS=V/5,mvD=new Set,mvP=[null],mvK=new Map,mvN=new Map,mvJ=[],N26=[];for(let a=-1;a<2;a++)for(let b=1;b>-2;b--)for(let c=-1;c<2;c++)if(a||b||c)N26.push([a,b,c]);N26.sort((a,b)=>b[1]-a[1]);
+const mvM=[new T.MeshPhongMaterial({vertexColors:true,shininess:70,specular:0x777777,combine:T.MultiplyOperation,reflectivity:.55}),new T.MeshPhongMaterial({vertexColors:true,shininess:150,specular:0xbbccdd,transparent:true,opacity:.55,depthWrite:false,combine:T.MultiplyOperation,reflectivity:.6}),new T.MeshBasicMaterial({vertexColors:true}),lv,new T.MeshLambertMaterial({vertexColors:true})];
 function mvPal(c,k,g){const id=(g?g+'_':'')+k+'_'+(c.r*15+.5|0)+'_'+(c.g*15+.5|0)+'_'+(c.b*15+.5|0);let i=mvK.get(id);if(!i){i=Math.min(255,mvP.length);mvK.set(id,i);mvP[i]={c:c.clone(),k,g}}return i}
 function mvGet(x,y,z){const c=mvC.get(ck(x>>5,y>>5,z>>5));return c?c.d[(x&31)|(y&31)<<5|(z&31)<<10]:0}
 function mvSolid(x,y,z){if(mvGet(x,y,z))return true;const g=get(Math.floor(x/5),Math.floor(y/5),Math.floor(z/5));return g>0&&g<32}
@@ -75,16 +83,16 @@ const mid=new T.Vector3,o=new T.Object3D;c.forEach(q=>mid.add(o.position.set(...
 c.forEach((q,i)=>{if(i%step==0)list.push([new T.Vector3(...q).addScalar(.5).sub(mid).multiplyScalar(VS),mvGet(...q)])});c.forEach(q=>mvSet(...q,0));
 const m=new T.InstancedMesh(unit,fm,list.length);list.forEach(([q,t],i)=>{o.position.copy(q);o.scale.setScalar(VS*Math.cbrt(step));o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,mvP[t].c)});m.position.copy(mid).multiplyScalar(VS);m.frustumCulled=false;m.castShadow=true;sc.add(m);
 const low=list.map(a=>a[0]).sort((a,b)=>a.y-b.y);falls.push({m,list,low:low.filter((_,i)=>i%Math.ceil(low.length/80)==0),vy:0,d:0,wx:(R()-.5)*.8,wz:(R()-.5)*.8,f:1})}
-function mvMesh(c){c.m.forEach(m=>{sc.remove(m);m.geometry.dispose()});c.m=[];const G=[0,1,2,3].map(()=>[[],[],[]]);
+function mvMesh(c){c.ver=(c.ver|0)+1;c.m.forEach(m=>{sc.remove(m);m.geometry.dispose()});c.m=[];const G=[0,1,2,3,4].map(()=>[[],[],[]]);
 for(let i=0;i<32768;i++){const t=c.d[i];if(!t)continue;const x=c.x*32+(i&31),y=c.y*32+(i>>5&31),z=c.z*32+(i>>10),p=mvP[t],g=G[p.k];
 for(const f of F){const n=mvGet(x+f.n[0],y+f.n[1],z+f.n[2]);if(n&&(mvP[n].k!=1||p.k==1))continue;for(const j of[0,1,2,0,2,3]){const q=f.q[j];g[0].push((x+q[0])*VS,(y+q[1])*VS,(z+q[2])*VS);g[1].push(...f.n);g[2].push(p.c.r,p.c.g,p.c.b)}}}
-G.forEach((g,k)=>{if(!g[0].length)return;const b=new T.BufferGeometry;['position','normal','color'].forEach((a,j)=>b.setAttribute(a,new T.Float32BufferAttribute(g[j],3)));b.computeBoundingSphere();const m=new T.Mesh(b,mvM[k]);m.castShadow=m.receiveShadow=k!=1;sc.add(m);c.m.push(m)})}
+G.forEach((g,k)=>{if(!g[0].length)return;const b=vgeo(g);const m=new T.Mesh(b,mvM[k]);m.castShadow=m.receiveShadow=k!=1;sc.add(m);c.m.push(m)})}
 let mvW=0;function mvFrame(dt){if(mvJ.length&&(mvW-=dt)<0){mvSettle();mvW=.12}const t0=performance.now();for(const c of mvD){mvMesh(c);mvD.delete(c);if(performance.now()-t0>7)break}}
 const CARS=[];
 /* деревья из мини-вокселей: всё растёт из ствола и соединено, поэтому без опоры падает целиком */
 const TR=[],pal=(a,k)=>a.map(c=>mvPal(new T.Color(c),k)),
 LF=[[0x4f7a38,0x66913f,0x3b612c],[0x2f5a34,0x3d6b3c,0x254a2c],[0xc9a45c,0xd9b04a,0xa9823a]].map(a=>pal(a,3)),
-BK=[[0x6e4a32,0x55382a],[0x5c3f2c,0x4a3024],[0xe8e4da,0x3a342e]].map(a=>pal(a,3));
+BK=[[0x6e4a32,0x55382a],[0x5c3f2c,0x4a3024],[0xe8e4da,0x3a342e]].map(a=>pal(a,4));
 function tree(x,z,t){if(Math.abs(Math.abs(x)-80)<16||TR.some(p=>Math.hypot(p[0]-x,p[1]-z)<13))return;TR.push([x,z]);
 const X=x*5+5,Z=z*5+5,H=t==1?104:52+R()*18|0,bk=()=>BK[t][R()<(t==2?.13:.3)?1:0],lf=()=>LF[t][R()*3|0],
 put=(a,b,c,v)=>{if(b>=0&&!mvGet(a,b,c))mvSet(a,b,c,v)},
@@ -209,6 +217,9 @@ for(const m of signs){const q=m.position;m.material.emissiveMap=m.material.map;l
 const SD=new T.Vector3(-.95,.17,.11).normalize();
 const sunT=3.03,haze=col=>col;
 const terr=(t,r)=>{const n=(f,s)=>1-Math.abs(Math.sin(t*f/2+s)),g=(c,w)=>Math.exp(-(((r-c)/w)**2)),q=1-.55*Math.exp(-(((t-sunT)/.4)**2));return Math.max((8+20*n(7,1)+12*n(19,4)+5*n(53,2))*g(620+45*Math.sin(t*5),85),(16+40*n(5,2.5)+22*n(17,.7)+9*n(43,3))*g(900+60*Math.sin(t*3+1),95)*q,(30+85*n(9,.3)+48*n(23,5)+22*n(61,2)+10*n(149,4))*g(1290+50*Math.sin(t*7),110)*q)*(1+.12*Math.sin(t*89+r*.05)+.08*Math.sin(t*211-r*.08))-3},tp=(t,r)=>new T.Vector3(Math.cos(t)*r,terr(t,r),Math.sin(t)*r);
+/* коллизия гор: та же сетка высот, что у картинки. 34 — невидимая твёрдая порода, взрывы её не разрушают */
+const mtH=(x,z)=>{const r=Math.hypot(x,z);if(r<380||r>1420)return -9;const u=(Math.atan2(z,x)/6.2832+1)%1*720,i=u|0,v=(r-380)/22,j=v|0,h=(i,j)=>terr(i%720/720*6.2832,380+22*j),L=(a,b,k)=>a+(b-a)*k;return L(L(h(i,j),h(i+1,j),u-i),L(h(i,j+1),h(i+1,j+1),u-i),v-j)};
+const get0=get;get=(x,y,z)=>{const g=get0(x,y,z);return g||y<0||x*x+z*z<2310400?g:y*V+.25<mtH(x*V,z*V)?34:0};
 {const v=[],c=[],N=720,o=new T.Color,hsh=(a,b)=>{const h=Math.sin(a*12.9+b*78.2)*43758;return h-Math.floor(h)};
 for(let j=0;j<48;j++){const r=380+j*22;let a0=tp(0,r),b0=tp(0,r+22);for(let i=0;i<N;i++){const t1=(i+1)%N/N*6.2832,t=(i+.5)/N*6.2832,a1=tp(t1,r),b1=tp(t1,r+22);for(const tri of[[a0,b0,a1],[a1,b0,b1]]){const m=tri[0].clone().add(tri[1]).add(tri[2]).divideScalar(3),rr=Math.hypot(m.x,m.z),n=tri[1].clone().sub(tri[0]).cross(tri[2].clone().sub(tri[0])).normalize();if(n.y<0)n.negate();
 if(rr<760)o.set(Math.sin(t*37)*Math.sin(rr*.05)>.35?0x1f2b1c:[0xb8903c,0x55662e,0x7a5232,0x34461f,0xc2a45a,0x66542c][hsh(Math.floor(t*55),Math.floor(rr/30))*6|0]);else if(rr<1090)o.set(hsh(i,j)<.5?0x233028:0x34443a);else o.set(m.y>100+18*Math.sin(t*37)?0xf4e6cc:0x46495a);

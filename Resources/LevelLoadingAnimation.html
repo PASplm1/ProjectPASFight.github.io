@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="pascraft-resource" content="anim" data-v="1" data-rev="11">
+<script>
+/*@@PART level@@*/
+/* смена карты блочной волной от игрока: белый → светлый → настоящий цвет; прошлый мир выгружается */
+{const uC={value:new T.Vector2},uR={value:0},mats=new Map,dm={},N=2560000;let A=null,BASE=null,HOME=[],SAND=[];
+LVL.report=(w,e)=>console.error(w,e);
+LVL.safe=(n,f)=>{try{f()}catch(e){LVL.report(n,e)}};
+const chunks=()=>[...C.values(),...mvC.values()].flatMap(c=>c.m),cut=m=>{const a=[...m];m.clear();return a},load=(m,a)=>{m.clear();for(const[k,v]of a)m.set(k,v)};
+const parts=st=>[...new Set([...chunks(),...doors.map(d=>d.g),...signs,...st])].filter(o=>o.parent===sc&&!o.isLight&&!o.isCamera),curSt=()=>LVL.i?SAND:STATIC;
+const take=()=>({C:cut(C),mv:cut(mvC),pm:cut(PM),car:cut(carAt),cars:CARS.splice(0),doors:doors.splice(0),signs:signs.splice(0),ll:LL.splice(0)});
+const put=S=>{load(C,S.C);load(mvC,S.mv);load(carAt,S.car);gk=void 0;CARS.push(...S.cars);signs.push(...S.signs);LL.push(...S.ll);
+let ga=0,fa=0;for(let i=0;i<N;i++){if(gd[i*4+3]!==S.alpha[i]){gd[i*4+3]=S.alpha[i];ga=1}if(flat[i]!==S.flat[i]){flat[i]=S.flat[i];fa=1}}if(ga)gt.needsUpdate=true;if(fa)ft.needsUpdate=true};
+/* чистая копия первой карты хранится сжатой (повторы вокселей), чтобы не занимать память */
+const pack=d=>{const o=[];for(let i=0,j;i<d.length;i=j){for(j=i+1;j<d.length&&d[j]===d[i]&&j-i<65535;j++);o.push(d[i],j-i)}return Uint16Array.from(o)},
+unpack=(p,d)=>{for(let k=0,i=0;k<p.length;k+=2)d.fill(p[k],i,i+=p[k+1]);return d},packMap=m=>[...m].map(([k,c])=>[k,c.x,c.y,c.z,pack(c.d)]);
+LVL.snap=()=>{/* двери и таблички не статика: иначе после перезапуска остаются висячие копии дверей */
+{const own=new Set([...doors.map(d=>d.g),...signs]);for(let i=STATIC.length;i--;)if(own.has(STATIC[i]))STATIC.splice(i,1)}
+const al=new Uint8Array(N);for(let i=0;i<N;i++)al[i]=gd[i*4+3];
+BASE={C:packMap(C),mv:packMap(mvC),car:[...carAt],cars:CARS.map(c=>{const v=new Int32Array(c.v.length*4);c.v.forEach((q,i)=>v.set([q[0],q[1],q[2],+!!q[3]],i*4));return{...c,v}}),
+doors:doors.map(d=>[d.g.position.x/V,d.g.position.y/V,d.g.position.z/V,d.ax]),signs:signs.slice(),ll:LL.map(l=>({...l,v:0})),alpha:pack(al),flat:pack(flat)}};
+function*gen1(S){let n=0;for(const[list,M,len,step]of[[BASE.C,S.C,4096,30],[BASE.mv,S.mv,32768,5]])for(const[k,x,y,z,p]of list){M.set(k,{x,y,z,d:unpack(p,new Uint8Array(len)),m:[]});if(!(++n%step))yield}
+for(const c of BASE.cars){S.cars.push({...c,v:Array.from({length:c.v.length/4},(_,i)=>[...c.v.subarray(i*4,i*4+4)])});yield}
+Object.assign(S,{car:BASE.car,signs:BASE.signs,doorArgs:BASE.doors,ll:BASE.ll.map(l=>({...l})),alpha:unpack(BASE.alpha,new Uint8Array(N)),flat:unpack(BASE.flat,new Uint8Array(N))})}
+const stage=to=>{const S={C:new Map,mv:new Map,car:[],cars:[],signs:[],ll:[],doorArgs:[]};if(!to){S.gen=gen1(S);return S}
+const put2=(x,y,z,v)=>{if(y<0)return;const k=ck(x>>4,y>>4,z>>4);let c=S.C.get(k);if(!c){if(!v)return;S.C.set(k,c={d:new Uint8Array(4096),x:x>>4,y:y>>4,z:z>>4,m:[]})}c.d[(x&15)|(y&15)<<4|(z&15)<<8]=v};
+S.alpha=new Uint8Array(N).fill(255);S.flat=new Uint8Array(N).fill(255);
+S.gen=LevelMap2(0,-4,put2,(x,y,z,r,i,c,k,out)=>S.ll.push({p:[x,y,z],r,i:i*.75,c,k,out}),(...a)=>S.doorArgs.push(a));return S};
+/* очередь стройки от спавна; при перезапуске целые куски берут готовую геометрию */
+function*plan(){const S=A.S,same=A.to==LVL.i;let n=0;
+for(const[M,live,f,s]of[[S.C,C,mesh,16*V],[S.mv,mvC,mvMesh,32*VS]])for(const[k,c]of M){const e=[Math.hypot((c.x+.5)*s,(c.z+.5)*s+1),c,f],o=same&&live.get(k);
+let eq=!!o&&o.ver===1;for(let i=0;eq&&i<c.d.length;i++)eq=o.d[i]===c.d[i];
+if(eq){A.re.push([e,o]);for(const m of o.m)A.warm.push([m,1])}else A.q.push(e);if(!(++n%20))yield}
+A.q.sort((a,b)=>a[0]-b[0])}
+function*prep(S){yield*S.gen;A.gen=1;yield*plan()}
+/* три волны блоков: белая → светло-серая → чуть приглушённая → настоящий цвет; старый мир подсвечивается у фронта */
+const inject=(q,s,color)=>{Object.assign(q.uniforms,{lvC:uC,lvR:uR});
+q.vertexShader='varying vec3 lvW;\n'+q.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec4 w=vec4(transformed-normal*.02,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nlvW=(modelMatrix*w).xyz;}');
+q.fragmentShader='uniform vec2 lvC;uniform float lvR;varying vec3 lvW;\n'+q.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/,'void main(){float lvD=length(lvW.xz-lvC),lvB=lvD<60.?1.:lvD<140.?2.:lvD<320.?4.:lvD<500.?8.:16.;vec3 lvG=floor(lvW/lvB);float lvH=fract(sin(dot(lvG,vec3(12.9,78.2,37.7)))*43758.5);lvG*=lvB;float lvA=lvR-length(lvG.xz+lvB*.5-lvC)-max(lvG.y,0.)*.7-lvH*2.6*lvB;if(lvA'+(s>0?'<':'>=')+'0.)discard;');
+if(color)q.fragmentShader=q.fragmentShader.replace(/\}\s*$/,s>0?'if(lvA<3.*lvB)gl_FragColor.rgb=vec3(1.,.98,.93);else if(lvA<7.*lvB)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.76,.74,.72),.72);else if(lvA<11.*lvB)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.55,.52,.5),.3);}':'if(lvA>-2.*lvB)gl_FragColor.rgb+=vec3(.4,.24,.1);}')};
+const wrap=(m,s)=>{if(!m)return m;if(Array.isArray(m))return m.map(x=>wrap(x,s));if(m.isShaderMaterial)return m;const key='lvl'+m.uuid+s;let c=mats.get(key);if(c)return c;c=m.clone();const old=m.onBeforeCompile;
+c.onBeforeCompile=(q,r)=>{old.call(m,q,r);inject(q,s,true)};c.customProgramCacheKey=()=>key;mats.set(key,c);return c};
+const depth=s=>{if(!dm[s]){const m=dm[s]=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});m.onBeforeCompile=q=>inject(q,s,false);m.customProgramCacheKey=()=>'lvd'+s}return dm[s]};
+const wrapObj=(o,s)=>o.traverse(m=>{if(!m.isMesh||m.lvw)return;m.lvw=1;A.undo.push([m,m.material,m.customDepthMaterial]);m.material=wrap(m.material,s);if(m.castShadow&&!m.customDepthMaterial)m.customDepthMaterial=depth(s)});
+/* по одной компиляции шейдера за кадр */
+const compile=m=>{const tr=sc.traverse;sc.traverse=f=>f(m);try{ren.setRenderTarget(rt);ren.compile(sc,cam)}finally{sc.traverse=tr;ren.setRenderTarget(null)}};
+const warm=()=>{while(A.warm.length){const[m,s]=A.warm.pop();if(!m.isMesh)continue;const mat=m.material,w=wrap(mat,s);if(w===mat||A.done.has(w))continue;A.done.add(w);m.material=w;try{compile(m)}finally{m.material=mat}return}};
+const sand=src=>{const m=new T.MeshPhongMaterial({map:src.material.map?gt:null,alphaTest:src.material.map?.5:0,shininess:6});
+m.onBeforeCompile=q=>{q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',(m.map?'diffuseColor.a*=texture2D(map,vUv).a;':'')+'diffuseColor.rgb=vec3(.8,.65,.37);')};m.customProgramCacheKey=()=>'sand'+!!m.map;
+const o=new T.Mesh(src.geometry,m);o.rotation.copy(src.rotation);o.receiveShadow=true;sc.add(o);return o};
+const build=ms=>{const go=()=>{const t0=performance.now();while(A.n<A.q.length&&performance.now()-t0<ms){const[,c,f]=A.q[A.n++];f(c);for(const m of c.m){if(A.on)wrapObj(m,1);else{m.visible=false;A.hid.push(m);A.warm.push([m,1])}}}};
+if(A.on)return go();const S=A.S,a=C,b=mvC,i=LVL.i,l=LL.splice(0);try{C=S.C;mvC=S.mv;LVL.i=A.to;LL.push(...S.ll);gk=void 0;go()}finally{LL.length=0;LL.push(...l);C=a;mvC=b;LVL.i=i;gk=void 0}};
+/* три волны от игрока: второй проход по сцене, поэтому они ложатся на любой объект */
+/* волны идут вплотную: каждая 4 вокселя, между ними ровно 1 (вдали воксель волны крупнее) */
+const gapOf=R=>5*Math.min(4,Math.max(.25,R*.012));
+const wm=new T.ShaderMaterial({uniforms:{C:uC,R:uR},transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4,
+vertexShader:'varying vec3 w;void main(){vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\nw=(modelMatrix*p).xyz;gl_Position=projectionMatrix*(modelViewMatrix*p);}',
+fragmentShader:'uniform vec2 C;uniform float R;varying vec3 w;void main(){float b=clamp(R*.012,.25,4.);vec3 q=(floor(w/b-.001)+.5)*b;float d=length(q.xz-C)+max(q.y,0.)*.5,n=(R-d)/b,s=0.;if(n>=0.&&n<14.){float i=floor(n/5.),m=n-i*5.;if(m<4.)s=(.85-.1*m)*(1.-i*.28)+(m<1.?.2:0.);}if(s<.01)discard;gl_FragColor=vec4(vec3(1.,.82,.62)*s,1.);}'});
+const overlay=()=>{const h=[];sc.traverseVisible(o=>{const m=o.material;if(m&&(!o.isMesh||o===fx||m.transparent||m.depthWrite===false)){o.visible=false;h.push(o)}});
+const ac=ren.autoClear,su=ren.shadowMap.autoUpdate,bg=sc.background;ren.autoClear=ren.shadowMap.autoUpdate=false;sc.background=null;sc.overrideMaterial=wm;
+try{ren.render(sc,cam)}finally{sc.overrideMaterial=null;sc.background=bg;ren.autoClear=ac;ren.shadowMap.autoUpdate=su;for(const o of h)o.visible=true}};
+/* белые кубики на гребнях всех трёх волн */
+const fx=new T.InstancedMesh(new T.BoxGeometry(.22,.22,.22),new T.MeshBasicMaterial({color:0xfff6e0}),260),o3=new T.Object3D;fx.frustumCulled=false;
+const cubes=(R,t)=>{for(let i=0;i<260;i++){const a=i*2.399,r=Math.max(0,R-(i%3)*gapOf(R)-(i%9)*.2),u=(t*1.6+i*.137)%1;o3.position.set(uC.value.x+Math.cos(a)*r,u*(1.5+i%5),uC.value.y+Math.sin(a)*r);o3.rotation.set(u*3,a,0);o3.scale.setScalar((1-u)*(1+R*.012));o3.updateMatrix();fx.setMatrixAt(i,o3.matrix)}fx.instanceMatrix.needsUpdate=true};
+/* место игрока в новом мире: из-под земли поднимаем на поверхность, из стены или двери сдвигаем вбок; свободное место не трогаем */
+const stuck=p=>blocked(p)||doors.some(d=>d.g.visible&&p.y+1>=d.y&&p.y+1<=d.y+2.5&&doorDist(d,p.x,p.z)<.3);
+const spot=base=>{const p=base.clone();if(p.y<0&&stuck(p))p.y=0;if(!stuck(p))return p;
+const q=new T.Vector3,t=new T.Vector3,roomy=()=>[[.5,0],[-.5,0],[0,.5],[0,-.5]].some(([x,z])=>!stuck(t.set(q.x+x,q.y,q.z+z)));
+/* сначала рядом и с опорой под ногами, потом любое свободное */
+for(const[max,floor]of[[3,1],[40,0]])for(let r=.25;r<=max;r+=.25){const n=Math.ceil(r*25);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;q.set(base.x+Math.cos(a)*r,p.y,base.z+Math.sin(a)*r);if(!stuck(q)&&roomy()&&(!floor||stuck(t.set(q.x,q.y-.3,q.z))))return q.clone()}}
+while(stuck(p))p.y+=.25;return p};
+const shift=(list,d)=>{for(const o of list){o.position.add(d);if(!o.matrixAutoUpdate){const e=o.matrix.elements;e[12]+=d.x;e[13]+=d.y;e[14]+=d.z}o.matrixWorldNeedsUpdate=true}};
+/* скорость волны из прежнего движка: спокойная вблизи, быстрее к горизонту */
+const speed=R=>R<260?Math.min(7+.3*R,42):42+(R-260)*.45;
+const flush=()=>{for(const c of dirty)mesh(c);dirty.clear();for(const c of mvD)mvMesh(c);mvD.clear();jobs.length=mvJ.length=0};
+function start(){if(A.job){while(!A.job.next().done);A.job=null}
+flush();const S=A.S,from=LVL.i,to=A.to,same=from==to,st=curSt();
+let old=parts(st),nst=st;const oldDoors=doors.map(d=>d.g),w=take(),mine=new Set(w.C.concat(w.mv).flatMap(([,c])=>c.m));
+if(!same){if(to){HOME=old.filter(o=>STATIC.includes(o));nst=SAND=[GM,st.find(o=>o.geometry&&o.geometry.type=='ShapeGeometry')].filter(Boolean).map(sand)}else{HOME.forEach(o=>sc.add(o));nst=STATIC}}
+LVL.i=to;S.signs.forEach(o=>{o.visible=true;sc.add(o)});
+for(const[e,o]of A.re){if(o.ver===1){e[1].m=o.m.map(m=>{const n=m.clone();sc.add(n);return n});e[1].ver=1}else A.q.push(e)}
+put(S);S.doorArgs.forEach(a=>door(...a));doors.forEach(d=>d.f0=doorFrame(d));
+if(!to){for(const[,o]of S.car){o.lost=o.dead=0;if(o.g)o.g.visible=true}}
+A.hid.forEach(o=>o.visible=true);
+/* смена карты: спавн. Перезапуск: остаёмся на месте, если оно свободно */
+const p=spot(same?pl.clone():new T.Vector3(0,0,-1)),src=same?new T.Vector3(pl.x,p.y,pl.z):p.clone();
+/* то, что ещё не достроено, строим от точки волны */
+{const rest=A.q.slice(A.n);for(const e of rest){const c=e[1],k=e[2]===mesh?16*V:32*VS;e[0]=Math.hypot((c.x+.5)*k-p.x,(c.z+.5)*k-p.z)}A.q=A.q.slice(0,A.n).concat(rest.sort((a,b)=>a[0]-b[0]))}
+const neu=parts(nst),fresh=new Set(neu);
+old=old.filter(o=>!(same&&o.material&&o.material.isShaderMaterial)).map(o=>{if(!fresh.has(o))return o;const c=o.clone();sc.add(c);return c});
+const d=same?new T.Vector3:p.clone().sub(pl);shift(old,d);pl.copy(src);vy=0;
+if(typeof falls!='undefined')for(const s of falls.splice(0))s.m&&sc.remove(s.m);
+if(typeof TOW!='undefined')for(const s of TOW.splice(0))s.m&&sc.remove(s.m);
+if(typeof TRF!='undefined')for(const s of TRF.splice(0))s.m&&sc.remove(s.m);
+if(typeof ROLL!='undefined')ROLL.length=0;if(typeof pn!='undefined')pn.count=0;
+Object.assign(A,{on:1,wt:0,t:0,undo:[],old,mine,same,d,oldDoors,sand:from&&!same?st:[],pos:p.clone(),src,S:null,re:null,hid:null,warm:null,done:null});
+LVL.lock=1;uC.value.set(p.x,p.z);uR.value=0;
+for(const o of old)wrapObj(o,-1);for(const o of neu)wrapObj(o,1);
+/* куски, которых волна сейчас не касается, не рисуем: на картинку не влияет, а нагрузка меньше */
+const vis=A.vis=[],add=(M,k,o,dx,dz)=>{for(const c of M)for(const m of c.m)vis.push([m,Math.hypot((c.x+.5)*k+dx-p.x,(c.z+.5)*k+dz-p.z),Math.max(0,(c.y+1)*k),o])};
+add(w.C.map(e=>e[1]),16*V,1,d.x,d.z);add(w.mv.map(e=>e[1]),32*VS,1,d.x,d.z);add(C.values(),16*V,0,0,0);add(mvC.values(),32*VS,0,0,0);
+/* волна идёт до самого дальнего объекта (горы на горизонте); бесконечные плоскости земли не в счёт */
+let far=420;for(const o of[...st,...nst])o.traverse(m=>{const g=m.geometry;if(!m.isMesh||/Plane|Shape|Circle/.test(g.type))return;const q=m.position;
+if(m.isInstancedMesh){const a=m.instanceMatrix.array;for(let i=0;i<m.count;i+=3)far=Math.max(far,Math.hypot(a[i*16+12]+q.x-p.x,a[i*16+14]+q.z-p.z))}
+else{g.boundingSphere||g.computeBoundingSphere();const b=g.boundingSphere;far=Math.max(far,Math.hypot(b.center.x+q.x-p.x,b.center.z+q.z-p.z)+b.radius)}});
+A.end=Math.min(far,1900)+350;LVL.post=overlay;{let n=0;for(let r=0;r<A.end;n++)r+=speed(r)/60;A.tot=n/60}
+LVL.fresh=c=>{if(A&&A.on)for(const m of c.m)wrapObj(m,1)};
+cubes(0,0);sc.add(fx);navigator.vibrate&&navigator.vibrate(40)}
+function finish(){for(const[m,mat,d]of A.undo){m.material=mat;m.customDepthMaterial=d;m.lvw=0}
+for(const[m,,,old]of A.vis)if(!old)m.visible=true;LVL.veil=LVL.fresh=LVL.post=null;LVL.load.p=1;LVL.done=1;
+for(const o of A.old)sc.remove(o);shift(A.old,A.d.negate());
+/* выгрузка прошлого мира (общую с новым геометрию не трогаем) */
+const keep=new Set(chunks().map(m=>m.geometry));for(const o of A.mine)if(!keep.has(o.geometry))o.geometry.dispose();
+for(const g of A.oldDoors)g.traverse(m=>m.geometry&&m.geometry.dispose());for(const o of A.sand)o.material.dispose();
+mats.forEach(m=>m.dispose());mats.clear();sc.remove(fx);A=null;LVL.busy=LVL.lock=0}
+LVL.go=(to,again)=>{if(HELI.on||LVL.busy||to==LVL.i&&!again)return;LVL.busy=1;A={to,pre:1,wait:0};LVL.load={p:0}};
+/* тяжёлая работа начинается только после того, как планшет убран и оружие в руках */
+const begin=()=>{const to=A.to,S=stage(to);A={to,S,t:0,n:0,q:[],re:[],hid:[],warm:[],done:new Set,bud:5,last:0,gen:0,steps:0,need:to?0:Math.floor(BASE.C.length/30)+Math.floor(BASE.mv.length/5)+BASE.cars.length};A.job=prep(S);
+for(const o of parts(curSt()))o.traverse(m=>A.warm.push([m,-1]));
+for(const o of to==LVL.i?curSt():to?[]:HOME)o.traverse(m=>A.warm.push([m,1]));compile(fx)};
+const abort=()=>{if(A.hid)A.hid.forEach(m=>sc.remove(m));A=null;LVL.load=LVL.veil=LVL.fresh=LVL.post=null;LVL.busy=LVL.lock=0};
+const progress=(t,dt)=>{const L=LVL.load;L.p=Math.max(L.p,Math.min(t,L.p+dt*.5))};
+LVL.tick=dt=>{if(!A){if(LVL.load&&(LVL.done-=dt)<=0)LVL.load=null;return}
+try{if(A.pre){A.wait+=dt;/* уведомление показалось — планшет опускается сам */
+if(!A.shut&&A.wait>=1.1){A.shut=1;TAB.close();nw=1}
+if(A.shut&&(TAB.down&&nw==w&&sw>=1||A.wait>4))begin();return}
+A.t+=dt;const now=performance.now();if(A.last)A.bud=Math.max(3,Math.min(10,A.bud+(now-A.last>1200/PF.fps?-2:.25)));A.last=now;
+if(!A.on){warm();if(A.job){const t0=performance.now();while(performance.now()-t0<A.bud){if(A.job.next().done){A.job=null;break}A.steps++}}else build(A.bud);
+progress(A.job?A.gen?.15:.13*(A.need?Math.min(1,A.steps/A.need):1-Math.exp(-A.steps/40)):.15+.2*(A.q.length?A.n/A.q.length:1),dt);
+if(!A.job&&(A.t>=5||A.n>=A.q.length&&!A.warm.length))start();return}
+firing=false;build(A.bud);
+const left=A.n<A.q.length;let R=uR.value;const v=speed(R);
+if(!left||R+v*dt<=A.q[A.n][0]-20){R+=v*dt;A.wt+=dt}/* волна ждёт, пока блоки впереди построены */
+uR.value=R;
+if(LVL.lock){const k=Math.min(1,A.t/.35),e=k*k*(3-2*k);pl.x=A.src.x+(A.pos.x-A.src.x)*e;pl.z=A.src.z+(A.pos.z-A.src.z)*e;if(k==1&&!left&&R>=12)LVL.lock=0}
+for(const[m,d,y,old]of A.vis)m.visible=old?R<d+60+.7*y:R+20>=d;
+/* трава (радиус 18 м) подчиняется той же волне */
+LVL.veil=A.same?r=>r>R-11&&r<R+1:A.to?r=>r<R:r=>r>R-11;
+FXV.rays=Math.min(FXV.rays,A.t<1?1-A.t:Math.max(0,Math.min(1,(R-60)/200)));
+cubes(R,A.t);progress(.35+.65*Math.min(1,A.wt/A.tot),dt);
+if(R>A.end&&!left)finish()}
+catch(e){LVL.report('загрузка карты',e);if(A.on)finish();else abort()}}}
+</script>

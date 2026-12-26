@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="pascraft-resource" content="map2" data-v="1" data-rev="2">
+<script>
+/*@@PART desert@@*/
+/* Припять: пустыня. ox,oz — точка спавна в вокселях */
+function*LevelMap2(ox,oz,set,lamp,door){
+const box=(x,y,z,a,b,c,v)=>{for(let i=x;i<x+a;i++)for(let j=y;j<y+b;j++)for(let k=z;k<z+c;k++)set(i,j,k,v)};
+P[25]=new T.Color(0xb58a4a);P[26]=new T.Color(0x9c5b38);P[27]=new T.Color(0xdcbc7a);
+const B=(x,y,z,w,h,d,v)=>box(ox+x,y,oz+z,w,h,d,v);
+const light=(x,y,z)=>{B(x,y,z,2,1,2,LAMP);lamp(ox+x+1,y-.5,oz+z+1,6,1.6,[1,.86,.66],[ox+x,y,oz+z])};
+/* рельеф: дюны, ступенчатое плато, высохшее русло, скальный край */
+for(let x=-96;x<=96;x++,yield)for(let z=-96;z<=96;z++){const r=Math.hypot(x,z);if(r>96)continue;
+const flat=(cx,cz,a,b)=>Math.min(1,Math.max(0,Math.max(Math.abs(x-cx)-a,Math.abs(z-cz)-b)/16));
+let h=Math.sin(x*.075+Math.sin(z*.05)*2)*4+Math.sin(z*.12-x*.04)*2.5+2,rock=0;
+h*=Math.min(1,Math.abs(z-48-Math.sin(x*.06)*12)/14);
+const m=Math.hypot(x+60,z-12);if(m<32){const t=Math.min(20,(32-m)/3|0)*2;if(t>h){h=t;rock=1}}
+if(r>78){h=Math.max(h,(r-78)*.9+Math.sin(x*.3)*2+Math.cos(z*.27)*2);rock=1}
+h=h*Math.min(flat(0,0,16,16),flat(0,-72,24,22),flat(52,-4,20,16))|0;
+for(let y=0;y<h;y++)set(ox+x,y,oz+z,rock?(y%6<3?26:25):y<h-1?25:h>5?27:(x*7+z*13)%11?9:25)}
+/* кактусы и камни */
+for(const[x,z,h]of[[-30,-24,12],[28,34,9],[-18,30,14],[68,26,10],[-44,-48,8],[46,-56,11]]){B(x,0,z,2,h+4,2,11);B(x-3,h/2|0,z,3,2,2,11);B(x-3,h/2|0,z,2,6,2,11);B(x+2,h-3,z,3,2,2,11);B(x+3,h-3,z,2,5,2,11)}
+for(const[x,z,s]of[[22,20,5],[-36,10,4],[14,66,7],[74,-36,6]]){B(x,0,z,s,s-1,s,26);B(x+1,s-1,z+1,s-2,2,s-2,25);B(x+s,0,z+1,3,2,3,26)}
+/* стены с окнами */
+const walls=(X,y,Z,w,d,col,j)=>{for(let i=0;i<w;i++){const k=i%10,c=j>3&&j<9&&k>2&&k<8?(k==5?12:5):j==11?12:col;set(ox+X+i,y+j,oz+Z,c);set(ox+X+i,y+j,oz+Z+d-1,c)}
+for(let i=1;i<d-1;i++){const k=i%10,c=j>3&&j<9&&k>2&&k<8?5:j==11?12:col;set(ox+X,y+j,oz+Z+i,c);set(ox+X+w-1,y+j,oz+Z+i,c)}};
+/* десятиэтажка */
+const X=-20,Z=-88,w=40,d=32;
+for(let f=0;f<10;f++,yield){const y=f*12;B(X,y,Z,w,1,d,f?4:3);if(f)B(X+6,y,Z+1,12,1,5,0);
+for(let j=1;j<12;j++)walls(X,y,Z,w,d,f%3==2?14:2,j);
+for(let i=0;i<12;i++)B(X+6+i,y+Math.max(1,i),Z+1,1,i?2:1,5,7);
+if(f){B(X+10,y+1,Z+d-1,5,10,1,0);B(X+4,y,Z+d,32,1,4,3);B(X+4,y+4,Z+d+3,32,1,1,6);for(let a=4;a<36;a+=5)B(X+a,y+1,Z+d+3,1,3,1,6)}
+B(X+w-14,y+1,Z+10,1,11,21,12);B(X+w-14,y+1,Z+17,1,10,6,0);
+if(f%3==0){/* жильё */B(X+2,y+1,Z+21,9,2,4,8);B(X+2,y+3,Z+24,9,3,1,8);B(X+12,y+3,Z+16,7,1,5,7);for(const a of[12,18])for(const b of[16,20])B(X+a,y+1,Z+b,1,2,1,7);B(X+w-11,y+1,Z+3,8,2,11,12);B(X+w-11,y+3,Z+3,8,1,8,13);B(X+w-11,y+3,Z+12,8,1,2,2);B(X+1,y+1,Z+9,2,8,7,7);for(let i=0;i<6;i++)set(ox+X+3,y+4+i%2*2,oz+Z+9+i,[13,9,14,8][i%4]);B(X+12,y,Z+14,9,1,10,13)}
+else if(f%3==1){/* кухня */B(X+1,y+1,Z+14,3,3,14,4);B(X+1,y+4,Z+14,3,1,14,6);B(X+1,y+7,Z+16,2,3,10,4);B(X+1,y+1,Z+28,3,9,3,12);B(X+14,y+3,Z+18,8,1,8,4);B(X+17,y+1,Z+21,2,2,2,6);for(const a of[11,23]){B(X+a,y+2,Z+21,2,1,3,7);B(X+a+(a>15),y+3,Z+21,1,3,3,7);B(X+a,y+1,Z+22,1,1,1,6)}B(X+w-10,y+1,Z+d-5,7,4,3,8);B(X+w-9,y+5,Z+d-4,5,4,1,6)}
+else{/* заброшенный кабинет */B(X+12,y+3,Z+20,10,1,5,7);B(X+12,y+1,Z+20,1,2,5,6);B(X+21,y+1,Z+20,1,2,5,6);B(X+15,y+4,Z+22,4,3,1,6);for(const[a,b,s]of[[2,26,4],[6,27,3],[3,26,2],[32,4,5]])B(X+a,y+1,Z+b,s,s,s,4);B(X+w-3,y+1,Z+12,2,9,14,6);for(let i=0;i<9;i+=3)B(X+w-4,y+2+i,Z+13,1,1,12,7)}
+light(X+18,y+11,Z+15);light(X+31,y+11,Z+20)}
+B(X,120,Z,w,1,d,3);B(X+6,120,Z+1,12,1,5,0);for(let j=1;j<5;j++){B(X,120+j,Z,w,1,1,12);B(X,120+j,Z+d-1,w,1,1,12);B(X,120+j,Z,1,1,d,12);B(X+w-1,120+j,Z,1,1,d,12)}
+for(const a of[24,32])for(const b of[8,16])B(X+a,121,Z+b,1,5,1,6);B(X+23,126,Z+7,11,8,11,8);B(X+4,121,Z+20,1,22,1,6);B(X+2,136,Z+20,5,1,1,6);set(ox+X+4,143,oz+Z+20,13);
+B(X+17,1,Z+d-1,6,10,1,0);door(ox+X+17,1,oz+Z+d-.5,0);B(X+14,11,Z+d,12,1,6,13);
+/* домик */
+B(36,0,-16,32,1,24,7);for(let j=1;j<12;j++)walls(36,0,-16,32,24,1,j);
+for(let k=0;k<12;k++){B(34,12+k,-17+k,36,1,2,13);B(34,12+k,7-k,36,1,2,13);for(const x of[36,67])B(x,12+k,-15+k,1,1,22-2*k,1)}
+B(36,11,-4,32,1,1,7);B(36,1,-7,1,10,6,0);door(ox+36.5,1,oz-7,1);
+B(55,1,-14,11,2,8,4);B(55,3,-14,8,1,8,14);B(63,3,-13,3,1,6,12);B(46,3,-4,7,1,7,4);for(const a of[46,52])for(const b of[-4,2])B(a,1,b,1,2,1,7);
+B(48,1,-7,3,2,2,7);B(48,3,-7,3,4,1,7);B(38,1,4,7,4,3,6);B(40,5,5,2,7,2,3);B(56,1,5,10,9,2,7);for(let i=0;i<8;i++)set(ox+57+i,4+i%2*3,oz+4,[13,8,9,14][i%4]);B(44,0,-6,12,1,11,13);light(50,11,-4)}
+</script>
