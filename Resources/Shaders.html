@@ -1,9 +1,9 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta name="pascraft-resource" content="shaders" data-v="1" data-rev="12">
+<meta name="pascraft-resource" content="shaders" data-v="1" data-rev="13">
 <script>
 /*@@PART voxel@@*/
-for(const m of[mat,lv]){const prev=m.onBeforeCompile,leaf=m===lv;m.onBeforeCompile=(q,r)=>{prev.call(m,q,r);q.uniforms.night=NI;q.vertexShader='attribute vec3 glow;varying vec3 vG;\n'+q.vertexShader.replace('#include <begin_vertex>','vG=glow;\n#include <begin_vertex>');q.fragmentShader='uniform float night;varying vec3 vG;\n'+q.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb+=vG*night;\n#include <tonemapping_fragment>')};m.customProgramCacheKey=()=>'glow'+leaf}
+for(const m of[mat,lv]){const prev=m.onBeforeCompile,leaf=m===lv;m.onBeforeCompile=(q,r)=>{prev.call(m,q,r);q.uniforms.night=NI;q.uniforms.lampR=LAMPR;q.uniforms.lampPow=LPTEX;q.vertexShader='uniform float lampR;uniform sampler2D lampPow;attribute vec3 glow;varying vec3 vG;\n'+q.vertexShader.replace('#include <begin_vertex>','vec2 lXZ=(modelMatrix*vec4(position,1.)).xz;vG=glow*(1.-smoothstep(lampR-min(16.,lampR*.3),lampR,distance(lXZ,cameraPosition.xz)))*texture2D(lampPow,lXZ/400.+.5).r;\n#include <begin_vertex>');q.fragmentShader='uniform float night;varying vec3 vG;\n'+q.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb+=vG*night;\n#include <tonemapping_fragment>')};m.customProgramCacheKey=()=>'glow'+leaf}
 /*@@PART air@@*/
 /* свет: мягкое свечение воздуха по глубине кадра, без геометрии и видимых границ */
 const NL=12,VU={dt:{value:null},ip:{value:null},vm:{value:null},cp:{value:null},P:{value:[...Array(NL)].map(()=>new T.Vector3)},C:{value:[...Array(NL)].map(()=>new T.Vector4)}};
@@ -14,10 +14,12 @@ for(int i=0;i<12;i++){vec4 c=C[i];if(c.r+c.g+c.b<=0.)continue;vec3 o=P[i]-cp;flo
 for(int j=0;j<12;j++){vec3 p=d*(tc+a*tan(mix(x,y,(float(j)+.5)/12.)))-o;float r=dot(p,p),k=max(0.,1.-r/R);m+=k*k*smoothstep(0.,.9,-p.y/sqrt(r+.2));}
 s+=c.rgb*m/12.*(y-x)/a;}
 gl_FragColor=vec4((1.-exp(-s*1.6))*.48,0.);}`})));
-function lampUpd(){const on=1-T.MathUtils.smoothstep(WX.SV.y,.05,.35);NI.value=on;if(GM)GM.material.lightMapIntensity=2*on;for(const m of signs)m.material.emissiveIntensity=.65*on;
+function lampUpd(){CITY.step();const low=window.PFLMP|0,K=low?3:NL,FAR=low?LMR[1]:45,on=(1-T.MathUtils.smoothstep(WX.SV.y,.05,.35))*CITY.k;LAMPR.value=low?LMR[1]:1e5;flash.distance=low?LMR[1]:60;if(low&&flash.position.distanceTo(cam.position)>LMR[1])flash.intensity=0;
+if(GM&&!GM.lr){GM.lr=1;const m=GM.material,p=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(q,r)=>{p.call(m,q,r);q.uniforms.lampR=LAMPR;q.uniforms.lampPow=LPTEX;q.vertexShader='varying vec3 lW;\n'+q.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nlW=(modelMatrix*vec4(transformed,1.)).xyz;');q.fragmentShader='uniform float lampR;uniform sampler2D lampPow;varying vec3 lW;\n'+q.fragmentShader.replace('#include <lights_fragment_maps>','#define lightMapIntensity (lightMapIntensity*(1.-smoothstep(lampR-min(16.,lampR*.3),lampR,distance(lW.xz,cameraPosition.xz)))*texture2D(lampPow,lW.xz/400.+.5).r)\n#include <lights_fragment_maps>\n#undef lightMapIntensity')};m.customProgramCacheKey=()=>key+'lr';m.needsUpdate=true}
+NI.value=on;if(GM)GM.material.lightMapIntensity=2*on;for(const m of signs)m.material.emissiveIntensity=.65*on*CITY.at(m.position);
 VU.dt.value=rtd;VU.ip.value=cam.projectionMatrixInverse;VU.vm.value=cam.matrixWorld;VU.cp.value=cam.position;
-const n=LL.filter(l=>l.out&&(!l.k||get(...l.k))).map(l=>[l,Math.hypot(l.p[0]*V-cam.position.x,l.p[2]*V-cam.position.z)]).sort((a,b)=>a[1]-b[1]),far=Math.min(45,n[NL]?n[NL][1]:45);
-for(let i=0;i<NL;i++){if(!n[i]){VU.C.value[i].set(0,0,0,1);continue}const[l,d]=n[i],a=.8*on*Math.max(0,Math.min(1,(far-d)/8))*(l.i>10?1.15:.85);VU.P.value[i].set(...l.p).multiplyScalar(V);VU.C.value[i].set(l.c[0]*a,l.c[1]*a,l.c[2]*a,Math.min(l.r,5.5))}}
+const n=LL.filter(l=>l.out&&l.pw!==0&&(!l.k||get(...l.k))).map(l=>[l,Math.hypot(l.p[0]*V-cam.position.x,l.p[2]*V-cam.position.z)]).sort((a,b)=>a[1]-b[1]),far=Math.min(FAR,n[K]?n[K][1]:FAR);
+for(let i=0;i<NL;i++){if(i>=K||!n[i]){VU.C.value[i].set(0,0,0,1);continue}const[l,d]=n[i],a=.8*on*Math.max(0,Math.min(1,(far-d)/(low?3:8)))*((l.i0||l.i)>10?1.15:.85)*(l.f??1)*(l.pw??1);VU.P.value[i].set(...l.p).multiplyScalar(V);VU.C.value[i].set(l.c[0]*a,l.c[1]*a,l.c[2]*a,Math.min(l.r,5.5))}}
 /*@@PART wmat@@*/
 function wMat(c,k,n,sp=0x444444,o={}){const m=new T.MeshPhongMaterial({color:c,shininess:n,specular:sp,...o});m.onBeforeCompile=q=>{q.uniforms.wk={value:k};
 q.vertexShader='varying vec3 vW;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;');
@@ -175,7 +177,7 @@ m.customProgramCacheKey=()=>key+'dl'+ph;m.needsUpdate=true}
 for(const o of[gun,BODY])o.traverse(c=>[].concat(c.material).forEach(dynMat));dynMat(brs);
 function dynLight(dt){cam.updateMatrixWorld();const e=cam.position,n=NI.value,list=[];
 for(const l of LL){const p=new T.Vector3(...l.p).multiplyScalar(V),d=p.distanceTo(e),near=n>.01&&d<l.r+.5;if(!near&&!(l.v>.01))continue;
-const on=near&&(!l.k||get(...l.k))&&bkV(e.x/V,(e.y-.4)/V,e.z/V,l)?1:0;l.v=(l.v||0)+(on-(l.v||0))*Math.min(1,dt*9);list.push([d,p,l.c,l.i*l.v*n,l.r])}
+const on=near&&(!l.k||get(...l.k))&&bkV(e.x/V,(e.y-.4)/V,e.z/V,l)?1:0;l.v=(l.v||0)+(on-(l.v||0))*Math.min(1,dt*9);list.push([d,p,l.c,l.i*l.v*n*(l.pw??1),l.r])}
 if(flash.intensity>.05)list.push([-1,flash.position,[1,.65,.3],Math.min(6,flash.intensity*.8),Math.max(4,Math.min(30,flash.intensity))]);
 if(mfT>0)list.push([-2,cam.localToWorld(new T.Vector3(.08,.02,-.55)),[1,.7,.35],2.4,3]);
 list.sort((a,b)=>a[0]-b[0]);for(let i=0;i<6;i++){const L=list[i];if(!L){DL.dlC.value[i].set(0,0,0);continue}DL.dlP.value[i].copy(L[1]).applyMatrix4(cam.matrixWorldInverse);DL.dlC.value[i].set(...L[2]).multiplyScalar(L[3]);DL.dlR.value[i]=L[4]}
